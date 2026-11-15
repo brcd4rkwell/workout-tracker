@@ -15,6 +15,18 @@ class WeekListViewModel(private val repository: WorkoutRepository) : ViewModel()
     val weeks: StateFlow<List<WeekWithDays>> = repository.observeAllWeeksWithDays()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Auto-detected from recent activity unless the user has pinned one manually.
+    val currentWeekId: StateFlow<Long?> = repository.observeCurrentWeekId()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun setCurrentWeek(weekId: Long) {
+        viewModelScope.launch { repository.setCurrentWeek(weekId) }
+    }
+
+    fun clearCurrentWeekPin() {
+        viewModelScope.launch { repository.clearCurrentWeekPin() }
+    }
+
     fun addWeek(title: String, onCreated: (Long) -> Unit) {
         viewModelScope.launch {
             val id = repository.addWeek(title)

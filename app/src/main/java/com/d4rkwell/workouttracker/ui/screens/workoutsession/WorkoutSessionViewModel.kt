@@ -16,10 +16,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which stage of the session the user is currently in. */
 enum class SessionStage { WARMUP, EXERCISES, FINISHED }
@@ -167,6 +169,33 @@ class WorkoutSessionViewModel(
             val session = repository.getSession(id)
             _sessionId.value = id
             _sessionStartedAt.value = session?.startedAtEpochMillis ?: System.currentTimeMillis()
+
+            // If this resumed an in-progress session (rather than starting a
+            // fresh one), jump straight to the first exercise that still has
+            // sets left to log, instead of always landing back on exercise 1
+            // and the warmup screen — e.g. backing out mid-workout and
+            // tapping Start Workout again should pick up where you left off.
+            // withTimeoutOrNull guards against the (normally unreachable) case
+            // where the day never loads, so this can't stall the session init.
+            val day = withTimeoutOrNull(5000) { dayFlow.first { it != null } }
+            val exercises = day?.exercises.orEmpty()
+            if (exercises.isNotEmpty()) {
+                val loggedBySets = repository.observeSessionWithLoggedSets(id).first()?.loggedSets.orEmpty()
+                val resumeIndex = exercises.indexOfFirst { exercise ->
+                    val setsForThisExercise = loggedBySets.filter { it.exerciseId == exercise.exerciseId }
+                    val warmupDone = setsForThisExercise.count { it.isWarmup } >= exercise.warmupSets
+                    val workingDone = setsForThisExercise.count { !it.isWarmup } >= exercise.workingSets
+                    !(warmupDone && workingDone)
+                }
+                if (resumeIndex >= 0) {
+                    _currentExerciseIndex.value = resumeIndex
+                }
+                // Any sets logged at all means warmup (if any) is already behind
+                // us — skip straight past the warmup timer screen on resume.
+                if (loggedBySets.isNotEmpty()) {
+                    _stage.value = SessionStage.EXERCISES
+                }
+            }
         }
         // Keep "previous best" in sync with whichever exercise is currently active.
         // This is specifically the heaviest WORKING set from the last time this

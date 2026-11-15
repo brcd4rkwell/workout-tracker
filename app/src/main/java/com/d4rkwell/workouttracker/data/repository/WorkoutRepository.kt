@@ -52,6 +52,40 @@ class WorkoutRepository(
         return weekDao.insert(WeekEntity(orderIndex = nextIndex, title = title, note = note))
     }
 
+    /**
+     * Which week to highlight as "current" on the home screen: the
+     * user's manual pin if they've set one, otherwise the week containing
+     * the most recently started workout session (auto-detected). Returns
+     * null if there's no pin and no logged session yet to infer from.
+     *
+     * This does the day→week lookup in Kotlin rather than a SQL join,
+     * since WorkoutSessionEntity.dayId is deliberately not a foreign key
+     * (history must survive the user editing/deleting the plan — see
+     * WorkoutSessionEntity's own doc comment) and so can't be joined
+     * reliably; the lookup here is just a plain, null-safe map read.
+     */
+    fun observeCurrentWeekId(): Flow<Long?> =
+        kotlinx.coroutines.flow.combine(
+            weekDao.observeManuallyCurrentWeek(),
+            sessionDao.observeCompletedSessions()
+        ) { manuallyPinned, sessions ->
+            if (manuallyPinned != null) return@combine manuallyPinned.weekId
+            val mostRecentSession = sessions.maxByOrNull { it.startedAtEpochMillis } ?: return@combine null
+            val day = dayDao.getDay(mostRecentSession.dayId) ?: return@combine null
+            day.weekId
+        }
+
+    /** Pins [weekId] as the manually-chosen current week, clearing any previous pin. */
+    suspend fun setCurrentWeek(weekId: Long) {
+        weekDao.clearManuallyCurrentWeek()
+        weekDao.setManuallyCurrentWeek(weekId)
+    }
+
+    /** Clears the manual pin, reverting to automatic detection. */
+    suspend fun clearCurrentWeekPin() {
+        weekDao.clearManuallyCurrentWeek()
+    }
+
     suspend fun updateWeek(week: WeekEntity) = weekDao.update(week)
 
     suspend fun deleteWeek(week: WeekEntity) = weekDao.delete(week)

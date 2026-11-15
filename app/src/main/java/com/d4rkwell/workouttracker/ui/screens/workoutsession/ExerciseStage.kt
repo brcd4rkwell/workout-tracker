@@ -527,6 +527,13 @@ private fun PreviousBestCard(previousBest: LoggedSetEntity) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                if (previousBest.note.isNotBlank()) {
+                    Text(
+                        previousBest.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
         }
     }

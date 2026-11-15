@@ -109,7 +109,8 @@ object BackupManager {
                 WeekEntity(
                     orderIndex = obj.getInt("orderIndex"),
                     title = obj.getString("title"),
-                    note = obj.optString("note", "")
+                    note = obj.optString("note", ""),
+                    isManuallyCurrent = obj.optBoolean("isManuallyCurrent", false)
                 )
             )
             weekIdMap[oldId] = newId
@@ -229,6 +230,7 @@ object BackupManager {
         put("orderIndex", orderIndex)
         put("title", title)
         put("note", note)
+        put("isManuallyCurrent", isManuallyCurrent)
     }
 
     private fun DayEntity.toJson() = JSONObject().apply {

@@ -3,11 +3,14 @@ package com.d4rkwell.workouttracker.ui.screens.weeklist
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -20,10 +23,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.d4rkwell.workouttracker.backup.BackupManager
@@ -45,6 +51,7 @@ fun WeekListScreen(
     onOpenWeightProgress: () -> Unit
 ) {
     val weeks by viewModel.weeks.collectAsState()
+    val currentWeekId by viewModel.currentWeekId.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var weekPendingDelete by remember { mutableStateOf<WeekWithDays?>(null) }
     var weekPendingRename by remember { mutableStateOf<WeekWithDays?>(null) }
@@ -156,10 +163,13 @@ fun WeekListScreen(
                 itemsIndexed(localWeeks, key = { _, item -> item.week.weekId }) { index, weekWithDays ->
                     WeekRow(
                         weekWithDays = weekWithDays,
+                        isCurrent = weekWithDays.week.weekId == currentWeekId,
                         onClick = { onOpenWeek(weekWithDays.week.weekId) },
                         onDeleteRequest = { weekPendingDelete = weekWithDays },
                         onRenameRequest = { weekPendingRename = weekWithDays },
                         onDuplicate = { viewModel.duplicateWeek(weekWithDays.week.weekId) },
+                        onMarkCurrent = { viewModel.setCurrentWeek(weekWithDays.week.weekId) },
+                        onUnmarkCurrent = { viewModel.clearCurrentWeekPin() },
                         modifier = Modifier
                             .height(rowHeight)
                             .dragReorderOffset(dragState, index),
@@ -255,10 +265,13 @@ fun WeekListScreen(
 @Composable
 private fun WeekRow(
     weekWithDays: WeekWithDays,
+    isCurrent: Boolean,
     onClick: () -> Unit,
     onDeleteRequest: () -> Unit,
     onRenameRequest: () -> Unit,
     onDuplicate: () -> Unit,
+    onMarkCurrent: () -> Unit,
+    onUnmarkCurrent: () -> Unit,
     modifier: Modifier = Modifier,
     dragHandle: @Composable () -> Unit
 ) {
@@ -266,7 +279,8 @@ private fun WeekRow(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = if (isCurrent) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -279,8 +293,33 @@ private fun WeekRow(
         ) {
             dragHandle()
             Spacer(Modifier.width(10.dp))
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                Spacer(Modifier.width(10.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
-                Text(weekWithDays.week.title, style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(weekWithDays.week.title, style = MaterialTheme.typography.titleMedium)
+                    if (isCurrent) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                "CURRENT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 val dayCount = weekWithDays.days.size
                 Text(
@@ -304,6 +343,25 @@ private fun WeekRow(
                     Icon(Icons.Filled.MoreVert, contentDescription = "Week options")
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (isCurrent) {
+                        DropdownMenuItem(
+                            text = { Text("Unmark as current") },
+                            leadingIcon = { Icon(Icons.Filled.RadioButtonUnchecked, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onUnmarkCurrent()
+                            }
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text("Mark as current week") },
+                            leadingIcon = { Icon(Icons.Filled.RadioButtonChecked, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onMarkCurrent()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Rename week") },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },

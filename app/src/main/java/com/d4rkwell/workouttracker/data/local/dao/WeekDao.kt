@@ -25,6 +25,16 @@ interface WeekDao {
     @Query("SELECT COALESCE(MAX(orderIndex), -1) FROM weeks")
     suspend fun getMaxOrderIndex(): Int
 
+    /** The week the user has manually pinned as "current", if any (there should be at most one). */
+    @Query("SELECT * FROM weeks WHERE isManuallyCurrent = 1 LIMIT 1")
+    fun observeManuallyCurrentWeek(): Flow<WeekEntity?>
+
+    @Query("UPDATE weeks SET isManuallyCurrent = 0")
+    suspend fun clearManuallyCurrentWeek()
+
+    @Query("UPDATE weeks SET isManuallyCurrent = 1 WHERE weekId = :weekId")
+    suspend fun setManuallyCurrentWeek(weekId: Long)
+
     @Insert
     suspend fun insert(week: WeekEntity): Long
 
