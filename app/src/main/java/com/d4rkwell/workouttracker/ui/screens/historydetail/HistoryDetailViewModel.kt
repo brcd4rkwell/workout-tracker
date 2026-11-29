@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.stateIn
 
 data class ExerciseSetGroup(
     val exerciseName: String,
-    val sets: List<LoggedSetEntity>
+    val warmupSets: List<LoggedSetEntity>,
+    val workingSets: List<LoggedSetEntity>
 )
 
 data class HistoryDetailUiState(
@@ -40,7 +41,8 @@ class HistoryDetailViewModel(
                     .map { (_, sets) ->
                         ExerciseSetGroup(
                             exerciseName = sets.first().exerciseName.ifBlank { "Exercise" },
-                            sets = sets.sortedBy { it.setNumber }
+                            warmupSets = sets.filter { it.isWarmup }.sortedBy { it.setNumber },
+                            workingSets = sets.filter { !it.isWarmup }.sortedBy { it.setNumber }
                         )
                     }
                 HistoryDetailUiState(

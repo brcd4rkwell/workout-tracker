@@ -260,6 +260,30 @@ class WorkoutRepository(
 
     suspend fun getSession(sessionId: Long): WorkoutSessionEntity? = sessionDao.getSession(sessionId)
 
+    /** Parses a session's persisted skipped-warmup exerciseIds into a usable set. */
+    private fun parseSkippedWarmupIds(session: WorkoutSessionEntity): Set<Long> =
+        session.skippedWarmupExerciseIds
+            .split(",")
+            .mapNotNull { it.trim().toLongOrNull() }
+            .toSet()
+
+    suspend fun getSkippedWarmupExerciseIds(sessionId: Long): Set<Long> {
+        val session = sessionDao.getSession(sessionId) ?: return emptySet()
+        return parseSkippedWarmupIds(session)
+    }
+
+    /**
+     * Persists that the warmup for [exerciseId] was skipped in this
+     * session, so the decision survives the user backing out of the live
+     * workout screen and resuming it later.
+     */
+    suspend fun markWarmupSkipped(sessionId: Long, exerciseId: Long) {
+        val session = sessionDao.getSession(sessionId) ?: return
+        val current = parseSkippedWarmupIds(session)
+        if (exerciseId in current) return
+        sessionDao.update(session.copy(skippedWarmupExerciseIds = (current + exerciseId).joinToString(",")))
+    }
+
     fun observeCompletedSessions(): Flow<List<WorkoutSessionEntity>> = sessionDao.observeCompletedSessions()
 
     fun observeCompletedSessionsForDay(dayId: Long): Flow<List<WorkoutSessionEntity>> =
@@ -275,6 +299,10 @@ class WorkoutRepository(
 
     fun observeHistoryForExercise(exerciseId: Long): Flow<List<LoggedSetEntity>> =
         loggedSetDao.observeHistoryForExercise(exerciseId)
+
+    /** Working-set history matched by exercise name, across every week it appears in. */
+    fun observeWorkingHistoryForExerciseName(exerciseName: String): Flow<List<LoggedSetEntity>> =
+        loggedSetDao.observeWorkingHistoryForExerciseName(exerciseName)
 
     suspend fun getMostRecentSetBeforeSession(exerciseId: Long, excludingSessionId: Long): LoggedSetEntity? =
         loggedSetDao.getMostRecentSetBeforeSession(exerciseId, excludingSessionId)

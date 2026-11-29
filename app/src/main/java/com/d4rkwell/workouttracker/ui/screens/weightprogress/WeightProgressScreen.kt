@@ -19,11 +19,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.d4rkwell.workouttracker.data.local.entity.WeightEntryEntity
+import com.d4rkwell.workouttracker.ui.components.ChartPoint
 import com.d4rkwell.workouttracker.ui.components.ClearableTextField
 import com.d4rkwell.workouttracker.ui.components.ConfirmDialog
 import com.d4rkwell.workouttracker.ui.components.EmptyState
+import com.d4rkwell.workouttracker.ui.components.LineChart
 import com.d4rkwell.workouttracker.util.formatDate
 import com.d4rkwell.workouttracker.util.formatWeight
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +74,8 @@ fun WeightProgressScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item { SummaryCard(entries) }
+
+                item { WeightChartCard(entries) }
 
                 item {
                     Text(
@@ -152,6 +159,30 @@ private fun SummaryCard(entries: List<WeightEntryEntity>) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WeightChartCard(entries: List<WeightEntryEntity>) {
+    val sorted = entries.sortedBy { it.loggedAtEpochMillis }
+    val sdf = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+    val points = sorted.map { entry ->
+        ChartPoint(label = sdf.format(Date(entry.loggedAtEpochMillis)), value = entry.weight)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Trend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            LineChart(
+                points = points,
+                valueFormatter = { formatWeight(it) }
+            )
         }
     }
 }

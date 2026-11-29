@@ -3,10 +3,15 @@ package com.d4rkwell.workouttracker.ui.screens.exerciseeditor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.d4rkwell.workouttracker.data.local.entity.ExerciseEntity
+import com.d4rkwell.workouttracker.data.local.entity.LoggedSetEntity
 import com.d4rkwell.workouttracker.data.repository.WorkoutRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ExerciseFormState(
@@ -32,6 +37,30 @@ class ExerciseEditorViewModel(
     val form: StateFlow<ExerciseFormState> = _form.asStateFlow()
 
     private var existingExercise: ExerciseEntity? = null
+
+    // One top working set per session, oldest first — the data behind a
+    // "strength over time" chart for this exercise. Derived from the full
+    // by-name history (every set, every session) by keeping only each
+    // session's heaviest set, so a session with several working sets
+    // contributes a single chart point rather than one per set.
+    val strengthHistory: StateFlow<List<LoggedSetEntity>> = _form
+        .map { it.name }
+        .flatMapLatest { name ->
+            if (name.isBlank()) {
+                kotlinx.coroutines.flow.flowOf(emptyList())
+            } else {
+                repository.observeWorkingHistoryForExerciseName(name)
+            }
+        }
+        .map { sets ->
+            sets.groupBy { it.sessionId }
+                .values
+                .mapNotNull { sessionSets ->
+                    sessionSets.maxWithOrNull(compareBy({ it.weight }, { it.reps }))
+                }
+                .sortedBy { it.loggedAtEpochMillis }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         if (exerciseId != -1L) {

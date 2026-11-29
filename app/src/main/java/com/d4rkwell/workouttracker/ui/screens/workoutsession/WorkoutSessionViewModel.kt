@@ -170,6 +170,13 @@ class WorkoutSessionViewModel(
             _sessionId.value = id
             _sessionStartedAt.value = session?.startedAtEpochMillis ?: System.currentTimeMillis()
 
+            // Restore any "skip this exercise's warmup" decisions made before
+            // the person backed out — without this, a skipped-but-not-logged
+            // warmup looks identical to a not-yet-started one on resume, and
+            // the app wrongly thinks warmup is still owed for that exercise.
+            val skippedWarmupIds = repository.getSkippedWarmupExerciseIds(id)
+            _skippedWarmupExerciseIds.value = skippedWarmupIds
+
             // If this resumed an in-progress session (rather than starting a
             // fresh one), jump straight to the first exercise that still has
             // sets left to log, instead of always landing back on exercise 1
@@ -183,7 +190,8 @@ class WorkoutSessionViewModel(
                 val loggedBySets = repository.observeSessionWithLoggedSets(id).first()?.loggedSets.orEmpty()
                 val resumeIndex = exercises.indexOfFirst { exercise ->
                     val setsForThisExercise = loggedBySets.filter { it.exerciseId == exercise.exerciseId }
-                    val warmupDone = setsForThisExercise.count { it.isWarmup } >= exercise.warmupSets
+                    val warmupDone = exercise.exerciseId in skippedWarmupIds ||
+                        setsForThisExercise.count { it.isWarmup } >= exercise.warmupSets
                     val workingDone = setsForThisExercise.count { !it.isWarmup } >= exercise.workingSets
                     !(warmupDone && workingDone)
                 }
@@ -337,8 +345,14 @@ class WorkoutSessionViewModel(
      * the warmup sub-stage as satisfied for this exercise in this session.
      */
     fun skipWarmupForCurrentExercise() {
-        val exercise = uiState.value.currentExercise ?: return
+        val state = uiState.value
+        val exercise = state.currentExercise ?: return
         _skippedWarmupExerciseIds.value = _skippedWarmupExerciseIds.value + exercise.exerciseId
+        // Persist it, so backing out of this screen and resuming later
+        // doesn't forget the skip and re-require warmup for this exercise.
+        viewModelScope.launch {
+            repository.markWarmupSkipped(state.sessionId, exercise.exerciseId)
+        }
     }
 
     fun goToNextExercise() {

@@ -19,8 +19,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.d4rkwell.workouttracker.ui.components.ChartPoint
 import com.d4rkwell.workouttracker.ui.components.ClearableTextField
+import com.d4rkwell.workouttracker.ui.components.LineChart
 import com.d4rkwell.workouttracker.util.formatSeconds
+import com.d4rkwell.workouttracker.util.formatWeight
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val RestPresets = listOf(60, 90, 120, 150, 180, 240, 300) // 1m, 1:30, 2m, 2:30, 3m, 4m, 5m
 
@@ -68,6 +74,41 @@ fun ExerciseEditorScreen(
                 placeholder = "e.g. Barbell Bench Press",
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (form.isEditing) {
+                val strengthHistory by viewModel.strengthHistory.collectAsState()
+                if (strengthHistory.isNotEmpty()) {
+                    val sdf = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+                    val points = strengthHistory.map { set ->
+                        ChartPoint(label = sdf.format(Date(set.loggedAtEpochMillis)), value = set.weight)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                "Strength Over Time",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Top working set each time you've logged this exercise, across every week.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LineChart(
+                                points = points,
+                                valueFormatter = { formatWeight(it) },
+                                height = 140.dp
+                            )
+                        }
+                    }
+                }
+            }
 
             Text("Warmup & Working Sets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 

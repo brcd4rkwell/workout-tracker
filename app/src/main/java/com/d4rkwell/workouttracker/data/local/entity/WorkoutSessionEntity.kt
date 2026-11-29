@@ -26,5 +26,12 @@ data class WorkoutSessionEntity(
     val dayTitle: String = "",
     val startedAtEpochMillis: Long,
     val endedAtEpochMillis: Long? = null,   // null while session is in progress
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    // Comma-separated exerciseIds whose warmup the user explicitly chose to
+    // skip during this session. Persisted (not just held in the session's
+    // ViewModel) so it survives the person backing out of the live workout
+    // screen and coming back in — otherwise a skip decision is forgotten
+    // and the app re-offers/re-requires warmup for an exercise already
+    // skipped, which reads as the workout jumping to the wrong exercise.
+    val skippedWarmupExerciseIds: String = ""
 )

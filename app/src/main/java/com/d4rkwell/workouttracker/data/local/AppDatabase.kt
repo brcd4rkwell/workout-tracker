@@ -21,15 +21,16 @@ import com.d4rkwell.workouttracker.data.local.entity.WorkoutSessionEntity
  * The single local database for the whole app. Everything lives on-device
  * only — there is no network/sync layer, by design (fully offline app).
  *
- * Schema version 5: added weeks.isManuallyCurrent (lets the user pin which
- * week is highlighted as "current" on the home screen, overriding the
- * automatic guess). Still using destructive fallback rather than a
- * hand-written migration (this app is still in active early development
- * with no external users) — an update to this version wipes the local
- * database once. The app now has a Backup feature (see the backup/
- * package): back up before installing this update, then restore
- * afterward, to avoid losing anything. If this app reaches real outside
- * users before the next schema change, replace
+ * Schema version 6: added workout_sessions.skippedWarmupExerciseIds, so a
+ * "skip this exercise's warmup" decision survives the user backing out of
+ * a live workout and resuming it (previously held only in the session
+ * ViewModel's memory, so it was forgotten on resume). Still using
+ * destructive fallback rather than a hand-written migration (this app is
+ * still in active early development with no external users) — an update
+ * to this version wipes the local database once. The app now has a
+ * Backup feature (see the backup/ package): back up before installing
+ * this update, then restore afterward, to avoid losing anything. If this
+ * app reaches real outside users before the next schema change, replace
  * fallbackToDestructiveMigration() with a proper Migration() instead.
  */
 @Database(
@@ -41,7 +42,7 @@ import com.d4rkwell.workouttracker.data.local.entity.WorkoutSessionEntity
         LoggedSetEntity::class,
         WeightEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

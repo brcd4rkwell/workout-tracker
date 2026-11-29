@@ -170,13 +170,22 @@ object BackupManager {
             // a dangling reference, since session/history rows are intentionally
             // not foreign-keyed to the plan (see WorkoutSessionEntity).
             val newDayId = dayIdMap[oldDayId] ?: oldDayId
+            // Remap the skipped-warmup exerciseIds the same way logged sets
+            // below remap exerciseId, so the skip record still points at the
+            // right (possibly newly-imported) exercise rather than a stale id.
+            val remappedSkippedWarmupIds = obj.optString("skippedWarmupExerciseIds", "")
+                .split(",")
+                .mapNotNull { it.trim().toLongOrNull() }
+                .map { oldExId -> exerciseIdMap[oldExId] ?: oldExId }
+                .joinToString(",")
             val newId = db.workoutSessionDao().insert(
                 WorkoutSessionEntity(
                     dayId = newDayId,
                     dayTitle = obj.optString("dayTitle", ""),
                     startedAtEpochMillis = obj.getLong("startedAtEpochMillis"),
                     endedAtEpochMillis = if (obj.isNull("endedAtEpochMillis")) null else obj.getLong("endedAtEpochMillis"),
-                    isCompleted = obj.optBoolean("isCompleted", true)
+                    isCompleted = obj.optBoolean("isCompleted", true),
+                    skippedWarmupExerciseIds = remappedSkippedWarmupIds
                 )
             )
             sessionIdMap[oldId] = newId
@@ -263,6 +272,7 @@ object BackupManager {
         put("startedAtEpochMillis", startedAtEpochMillis)
         put("endedAtEpochMillis", endedAtEpochMillis ?: JSONObject.NULL)
         put("isCompleted", isCompleted)
+        put("skippedWarmupExerciseIds", skippedWarmupExerciseIds)
     }
 
     private fun LoggedSetEntity.toJson() = JSONObject().apply {

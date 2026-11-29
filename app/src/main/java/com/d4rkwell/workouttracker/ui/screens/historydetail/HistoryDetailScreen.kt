@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.d4rkwell.workouttracker.data.local.entity.LoggedSetEntity
 import com.d4rkwell.workouttracker.data.local.entity.allParts
 import com.d4rkwell.workouttracker.data.local.entity.totalReps
 import com.d4rkwell.workouttracker.util.formatDate
@@ -82,58 +83,83 @@ fun HistoryDetailScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(group.exerciseName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        group.sets.forEach { set ->
-                            val parts = set.allParts()
-                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                if (parts.size <= 1) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text("Set ${set.setNumber}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            "${formatWeight(set.weight)} × ${set.reps}",
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        "Set ${set.setNumber} (drop set)",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    parts.forEach { part ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text("", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(
-                                                "${formatWeight(part.weight)} × ${part.reps}",
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        "Total: ${set.totalReps()} reps",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            if (set.note.isNotBlank()) {
-                                Text(
-                                    set.note,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+
+                        if (group.warmupSets.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "WARM-UP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            group.warmupSets.forEach { set -> SetHistoryRow(set) }
+                        }
+
+                        if (group.workingSets.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "WORKING SETS",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            group.workingSets.forEach { set -> SetHistoryRow(set) }
                         }
                     }
                 }
             }
 
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SetHistoryRow(set: LoggedSetEntity) {
+    val parts = set.allParts()
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        if (parts.size <= 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Set ${set.setNumber}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "${formatWeight(set.weight)} × ${set.reps}",
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        } else {
+            Text(
+                "Set ${set.setNumber} (drop set)",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            parts.forEach { part ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${formatWeight(part.weight)} × ${part.reps}",
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            Text(
+                "Total: ${set.totalReps()} reps",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (set.note.isNotBlank()) {
+            Text(
+                set.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

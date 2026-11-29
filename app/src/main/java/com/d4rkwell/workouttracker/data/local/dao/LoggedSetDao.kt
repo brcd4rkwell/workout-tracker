@@ -17,6 +17,19 @@ interface LoggedSetDao {
     @Query("SELECT * FROM logged_sets WHERE exerciseId = :exerciseId ORDER BY loggedAtEpochMillis ASC")
     fun observeHistoryForExercise(exerciseId: Long): Flow<List<LoggedSetEntity>>
 
+    /**
+     * Full working-set history for an exercise NAME (not exerciseId), so a
+     * strength-over-time chart reflects every week that exercise appeared
+     * in, not just the one plan row being edited right now — same
+     * cross-week matching reasoning as getMostRecentSessionIdForExerciseName.
+     */
+    @Query(
+        "SELECT * FROM logged_sets WHERE isWarmup = 0 " +
+            "AND LOWER(TRIM(exerciseName)) = LOWER(TRIM(:exerciseName)) " +
+            "ORDER BY loggedAtEpochMillis ASC"
+    )
+    fun observeWorkingHistoryForExerciseName(exerciseName: String): Flow<List<LoggedSetEntity>>
+
     @Query("SELECT * FROM logged_sets WHERE exerciseId = :exerciseId AND sessionId != :excludingSessionId ORDER BY loggedAtEpochMillis DESC LIMIT 1")
     suspend fun getMostRecentSetBeforeSession(exerciseId: Long, excludingSessionId: Long): LoggedSetEntity?
 
@@ -28,7 +41,7 @@ interface LoggedSetDao {
      */
     @Query(
         "SELECT sessionId FROM logged_sets WHERE exerciseId = :exerciseId AND isWarmup = 0 " +
-            "ORDER BY sessionId DESC LIMIT 1"
+            "ORDER BY loggedAtEpochMillis DESC LIMIT 1"
     )
     suspend fun getMostRecentSessionIdForExercise(exerciseId: Long): Long?
 
@@ -55,11 +68,16 @@ interface LoggedSetDao {
     // case-insensitive and trims whitespace so small naming differences
     // ("Bench press" vs "Bench Press ") don't silently break the link.
 
+    // Ordered by the set's actual logged timestamp, not sessionId — a
+    // session's row id generally increases with time but isn't guaranteed
+    // to (sessions can be created, discarded, or restored from a backup
+    // out of strict chronological order), so ordering by sessionId could
+    // silently pick an older session's result as "most recent."
     @Query(
         "SELECT sessionId FROM logged_sets WHERE isWarmup = 0 " +
             "AND LOWER(TRIM(exerciseName)) = LOWER(TRIM(:exerciseName)) " +
             "AND sessionId != :excludingSessionId " +
-            "ORDER BY sessionId DESC LIMIT 1"
+            "ORDER BY loggedAtEpochMillis DESC LIMIT 1"
     )
     suspend fun getMostRecentSessionIdForExerciseName(exerciseName: String, excludingSessionId: Long): Long?
 
