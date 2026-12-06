@@ -70,7 +70,24 @@ fun WorkoutSessionScreen(
 
                 SessionStage.EXERCISES -> {
                     val exercise = uiState.currentExercise
-                    if (exercise != null) {
+                    if (exercise == null) {
+                        // Every exercise was removed from this day's plan
+                        // while this workout was open elsewhere — nothing
+                        // left to show; let the person exit cleanly instead
+                        // of a blank screen with no way forward.
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        ) {
+                            Text(
+                                "This day no longer has any exercises to work through.",
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                            Button(onClick = onExit) { Text("Exit") }
+                        }
+                    } else {
                         ExerciseStage(
                             exercise = exercise,
                             exerciseIndex = uiState.currentExerciseIndex,

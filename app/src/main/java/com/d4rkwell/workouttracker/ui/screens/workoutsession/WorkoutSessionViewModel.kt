@@ -138,12 +138,18 @@ class WorkoutSessionViewModel(
         @Suppress("UNCHECKED_CAST")
         val skippedWarmupIds = values[7] as Set<Long>
         val exercises = day?.exercises.orEmpty()
+        // Clamp defensively: if an exercise was deleted elsewhere (e.g. from
+        // the day editor) while this session was open in the background,
+        // the index could otherwise point past the end of a now-shorter
+        // list, leaving the live workout screen stuck on a blank exercise
+        // with no way forward.
+        val safeExerciseIndex = if (exercises.isEmpty()) 0 else exerciseIndex.coerceIn(0, exercises.size - 1)
         WorkoutSessionUiState(
             dayTitle = day?.day?.title ?: "",
             stage = stage,
             warmupMinutes = day?.day?.warmupMinutes ?: 5,
             exercises = exercises,
-            currentExerciseIndex = exerciseIndex,
+            currentExerciseIndex = safeExerciseIndex,
             loggedSetsForCurrentExercise = loggedSets,
             previousBestForCurrentExercise = previousBest,
             sessionId = sessionId,
@@ -306,30 +312,41 @@ class WorkoutSessionViewModel(
         val extraPartsString = (listOf(SetPart(weight, reps)) + validExtraParts).toExtraPartsString()
 
         viewModelScope.launch {
-            val stageSets = if (isWarmup) state.loggedWarmupSets else state.loggedWorkingSets
-            val setNumber = stageSets.size + 1
-            repository.logSet(
-                sessionId = state.sessionId,
-                exerciseId = exercise.exerciseId,
-                isWarmup = isWarmup,
-                setNumber = setNumber,
-                weight = weight,
-                reps = reps,
-                note = note,
-                extraParts = extraPartsString
-            )
-            // Keep the weight prefilled for the next set (common case: same weight across
-            // sets), but clear reps/note/extra-parts so they don't carry over by accident.
-            _draft.value = SetEntryDraft(weight = _draft.value.weight)
+            // Logging a set is the single most important action on this
+            // screen — a failure anywhere in this block (a stray database
+            // issue, a timer-start problem, anything) must never crash the
+            // whole app and kick the person back to the home screen mid
+            // workout. If something does go wrong here, it's swallowed so
+            // the app stays open and usable; worst case the one set isn't
+            // saved and the person can just try logging it again.
+            try {
+                val stageSets = if (isWarmup) state.loggedWarmupSets else state.loggedWorkingSets
+                val setNumber = stageSets.size + 1
+                repository.logSet(
+                    sessionId = state.sessionId,
+                    exerciseId = exercise.exerciseId,
+                    isWarmup = isWarmup,
+                    setNumber = setNumber,
+                    weight = weight,
+                    reps = reps,
+                    note = note,
+                    extraParts = extraPartsString
+                )
+                // Keep the weight prefilled for the next set (common case: same weight across
+                // sets), but clear reps/note/extra-parts so they don't carry over by accident.
+                _draft.value = SetEntryDraft(weight = _draft.value.weight)
 
-            // Auto-start rest timer, unless this was the exercise's final set overall.
-            val willBeComplete = if (isWarmup) {
-                (setNumber >= exercise.warmupSets) && exercise.workingSets == 0
-            } else {
-                setNumber >= exercise.workingSets
-            }
-            if (!willBeComplete) {
-                timerController.start(TimerType.REST, exercise.restSeconds, "Rest · ${exercise.name}")
+                // Auto-start rest timer, unless this was the exercise's final set overall.
+                val willBeComplete = if (isWarmup) {
+                    (setNumber >= exercise.warmupSets) && exercise.workingSets == 0
+                } else {
+                    setNumber >= exercise.workingSets
+                }
+                if (!willBeComplete) {
+                    timerController.start(TimerType.REST, exercise.restSeconds, "Rest · ${exercise.name}")
+                }
+            } catch (_: Exception) {
+                // Swallowed deliberately — see the comment above this block.
             }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.d4rkwell.workouttracker.backup.BackupManager
+import com.d4rkwell.workouttracker.crashlog.CrashLogger
 import com.d4rkwell.workouttracker.data.local.entity.WeekWithDays
 import com.d4rkwell.workouttracker.ui.components.ConfirmDialog
 import com.d4rkwell.workouttracker.ui.components.DragHandleGrip
@@ -48,7 +50,8 @@ fun WeekListScreen(
     viewModel: WeekListViewModel,
     onOpenWeek: (Long) -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenWeightProgress: () -> Unit
+    onOpenWeightProgress: () -> Unit,
+    onOpenCrashLog: () -> Unit
 ) {
     val weeks by viewModel.weeks.collectAsState()
     val currentWeekId by viewModel.currentWeekId.collectAsState()
@@ -60,6 +63,10 @@ fun WeekListScreen(
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    // Re-checked each time this screen is (re)composed — e.g. coming back
+    // from the crash log screen after clearing it, or after a crash just
+    // happened and the app was reopened — so the badge never goes stale.
+    val hasCrashLog = CrashLogger.hasLog(context)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -98,6 +105,14 @@ fun WeekListScreen(
                     Box {
                         IconButton(onClick = { showOverflowMenu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+                            if (hasCrashLog) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .background(MaterialTheme.colorScheme.error, CircleShape)
+                                )
+                            }
                         }
                         DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
                             DropdownMenuItem(
@@ -114,6 +129,14 @@ fun WeekListScreen(
                                 onClick = {
                                     showOverflowMenu = false
                                     importLauncher.launch(arrayOf("application/json"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Crash log") },
+                                leadingIcon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenCrashLog()
                                 }
                             )
                         }

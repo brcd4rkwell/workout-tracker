@@ -9,6 +9,7 @@ object Destinations {
     const val HISTORY = "history"
     const val HISTORY_DETAIL = "history_detail/{sessionId}"
     const val WEIGHT_PROGRESS = "weight_progress"
+    const val CRASH_LOG = "crash_log"
 
     fun weekDetail(weekId: Long) = "week_detail/$weekId"
     fun dayEditor(dayId: Long) = "day_editor/$dayId"

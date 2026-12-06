@@ -43,17 +43,27 @@ class TimerController(private val appContext: Context) {
             label = label
         )
 
-        countDownTimer = object : CountDownTimer(totalSeconds * 1000L, 1000L) {
-            override fun onTick(millisUntilFinished: Long) {
-                val secondsLeft = ((millisUntilFinished + 999) / 1000).toInt()
-                _state.value = _state.value.copy(remainingSeconds = secondsLeft)
-            }
+        // Starting a CountDownTimer touches platform scheduling internals
+        // (and must run on a thread with a Looper) — wrapped defensively so
+        // a timer-start failure on some device/OS combination can never
+        // crash the whole app over something as secondary as the rest
+        // countdown; the set the person just logged is already saved
+        // regardless of whether the timer itself starts cleanly.
+        try {
+            countDownTimer = object : CountDownTimer(totalSeconds * 1000L, 1000L) {
+                override fun onTick(millisUntilFinished: Long) {
+                    val secondsLeft = ((millisUntilFinished + 999) / 1000).toInt()
+                    _state.value = _state.value.copy(remainingSeconds = secondsLeft)
+                }
 
-            override fun onFinish() {
-                _state.value = _state.value.copy(remainingSeconds = 0)
-                playFinishSignal()
-            }
-        }.start()
+                override fun onFinish() {
+                    _state.value = _state.value.copy(remainingSeconds = 0)
+                    playFinishSignal()
+                }
+            }.start()
+        } catch (_: Exception) {
+            _state.value = TimerUiState()
+        }
     }
 
     /** Add (or subtract, with a negative value) seconds to the currently running timer. */

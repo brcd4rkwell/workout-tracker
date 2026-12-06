@@ -11,6 +11,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.d4rkwell.workouttracker.WorkoutApplication
 import com.d4rkwell.workouttracker.timer.TimerController
+import com.d4rkwell.workouttracker.ui.screens.crashlog.CrashLogScreen
 import com.d4rkwell.workouttracker.ui.screens.dayeditor.DayEditorScreen
 import com.d4rkwell.workouttracker.ui.screens.dayeditor.DayEditorViewModel
 import com.d4rkwell.workouttracker.ui.screens.exerciseeditor.ExerciseEditorScreen
@@ -44,7 +45,8 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 viewModel = vm,
                 onOpenWeek = { weekId -> navController.navigate(Destinations.weekDetail(weekId)) },
                 onOpenHistory = { navController.navigate(Destinations.HISTORY) },
-                onOpenWeightProgress = { navController.navigate(Destinations.WEIGHT_PROGRESS) }
+                onOpenWeightProgress = { navController.navigate(Destinations.WEIGHT_PROGRESS) },
+                onOpenCrashLog = { navController.navigate(Destinations.CRASH_LOG) }
             )
         }
 
@@ -149,6 +151,10 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
             )
+        }
+
+        composable(Destinations.CRASH_LOG) {
+            CrashLogScreen(onBack = { navController.popBackStack() })
         }
     }
 }

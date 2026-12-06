@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Context.filesDir — where CrashLogger writes crash_log.txt. Only
+         this one directory is exposed for sharing, nothing else. -->
+    <files-path name="crash_logs" path="." />
+</paths>
