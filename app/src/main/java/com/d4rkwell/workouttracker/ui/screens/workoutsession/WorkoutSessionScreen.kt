@@ -2,15 +2,23 @@ package com.d4rkwell.workouttracker.ui.screens.workoutsession
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.d4rkwell.workouttracker.ui.components.ConfirmDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,14 +56,14 @@ fun WorkoutSessionScreen(
         }
     ) { padding ->
         if (!uiState.isLoaded) {
-            androidx.compose.foundation.layout.Box(
+            Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = androidx.compose.ui.Alignment.Center
+                contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
             return@Scaffold
         }
 
-        androidx.compose.foundation.layout.Box(
+        Box(
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             when (uiState.stage) {
@@ -75,16 +83,16 @@ fun WorkoutSessionScreen(
                         // while this workout was open elsewhere — nothing
                         // left to show; let the person exit cleanly instead
                         // of a blank screen with no way forward.
-                        androidx.compose.foundation.layout.Column(
+                        Column(
                             modifier = Modifier.fillMaxSize().padding(24.dp),
-                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 "This day no longer has any exercises to work through.",
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = TextAlign.Center
                             )
-                            androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(16.dp))
                             Button(onClick = onExit) { Text("Exit") }
                         }
                     } else {
